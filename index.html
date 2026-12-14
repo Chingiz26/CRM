@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Недвижимость CRM — Объекты и 6 ячеек</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f8fafc;
+        }
+
+        /* Скрытие скроллбаров для аккуратной горизонтальной ленты */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Горизонтальная последовательная лента ячеек 1 -> 6 */
+        .cells-horizontal-track {
+            display: flex;
+            flex-direction: row;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            gap: 12px;
+            padding: 4px 16px 20px 16px;
+        }
+
+        .cell-slide {
+            flex: 0 0 86%;
+            max-width: 380px;
+            scroll-snap-align: center;
+            scroll-snap-stop: always;
+        }
+
+        @media (min-width: 640px) {
+            .cell-slide {
+                flex: 0 0 340px;
+            }
+        }
+
+        /* Анимация ухода карточки при смене вкладки */
+        @keyframes slideCardOut {
+            0% { transform: translateX(0) scale(1); opacity: 1; }
+            100% { transform: translateX(36px) scale(0.97); opacity: 0; }
+        }
+        @keyframes slideCardIn {
+            0% { transform: translateY(8px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .card-exit {
+            animation: slideCardOut 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            pointer-events: none;
+        }
+        .card-enter {
+            animation: slideCardIn 0.25s ease-out forwards;
+        }
+
+        /* Анимация выезда экрана с 6 ячейками */
+        @keyframes sheetSlideUp {
+            0% { transform: translateY(100%); }
+            100% { transform: translateY(0); }
+        }
+        .sheet-enter {
+            animation: sheetSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-900 antialiased pb-24 selection:bg-emerald-100">
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ НАВИГАЦИИ И ВКЛАДОК -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
+        <div class="max-w-2xl mx-auto px-3.5 pt-3 pb-2.5">
+            <!-- Шапка приложения -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-700 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="building-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base font-extrabold tracking-tight text-slate-900 leading-none">EstateFlow CRM</h1>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            <span id="syncBadge" class="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                                <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                <span id="syncText">Подключение…</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button onclick="openUserModal()" id="userBadgeBtn" title="Ваше имя в общей базе"
+                        class="hidden sm:flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-semibold transition">
+                        <i data-lucide="user" class="w-3.5 h-3.5 text-slate-500"></i>
+                        <span id="currentUserName" class="max-w-[84px] truncate">Менеджер</span>
+                    </button>
+                    <button onclick="manualRefresh()" title="Обновить из общей базы"
+                        class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-600 transition">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="openLabelsModal()" title="Настроить названия ячеек 1-4"
+                        class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-600 transition">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="addNewProperty()"
+                        class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold shadow-sm transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Новый объект</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ТРИ ЦВЕТОВЫЕ ВКЛАДКИ -->
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/60">
+                <!-- 1. Активно (Зелёный) -->
+                <button id="tab-active" onclick="switchTab('active')"
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold transition-all duration-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 ring-2 ring-emerald-500/20"></span>
+                    <span class="truncate">Активно</span>
+                    <span id="count-active" class="px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-100 text-emerald-800 font-extrabold">0</span>
+                </button>
+
+                <!-- 2. Обработано (Жёлтый) -->
+                <button id="tab-processed" onclick="switchTab('processed')"
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold transition-all duration-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 ring-2 ring-amber-400/25"></span>
+                    <span class="truncate">Обработано</span>
+                    <span id="count-processed" class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 text-amber-900 font-extrabold">0</span>
+                </button>
+
+                <!-- 3. Архив (Красный) -->
+                <button id="tab-archive" onclick="switchTab('archive')"
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold transition-all duration-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 ring-2 ring-rose-500/20"></span>
+                    <span class="truncate">Архив</span>
+                    <span id="count-archive" class="px-1.5 py-0.5 text-[10px] rounded-full bg-rose-100 text-rose-800 font-extrabold">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ПОИСК ПО АДРЕСУ И ЦЕНЕ -->
+    <section class="max-w-2xl mx-auto px-3.5 pt-3 pb-1">
+        <div class="flex gap-2">
+            <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="searchInput" oninput="renderPropertyBadges()"
+                    placeholder="Поиск по адресу, цене или параметрам..."
+                    class="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition">
+                <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+            <div class="relative">
+                <select id="sortSelect" onchange="renderPropertyBadges()"
+                    class="appearance-none bg-white border border-slate-200 rounded-xl pl-3 pr-8 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-slate-400">
+                    <option value="newest">Новые</option>
+                    <option value="oldest">Старые</option>
+                    <option value="address">По адресу</option>
+                    <option value="price">По цене</option>
+                </select>
+                <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+        </div>
+    </section>
+
+    <!-- СПИСОК ЗНАЧКОВ ОБЪЕКТОВ (АДРЕС + ЦЕНА + ПЛАШКА ГАЛОЧКИ) -->
+    <main id="badgesListContainer" class="max-w-2xl mx-auto px-3.5 pt-2.5 space-y-2.5">
+        <!-- Карточки-значки рендерятся динамически -->
+    </main>
+
+    <!-- ПЛАВАЮЩАЯ КНОПКА ДОБАВЛЕНИЯ ДЛЯ СМАРТФОНА -->
+    <div class="fixed bottom-5 right-4 z-20 sm:hidden">
+        <button onclick="addNewProperty()" aria-label="Добавить объект"
+            class="w-14 h-14 rounded-2xl bg-slate-900 text-white shadow-xl shadow-slate-900/25 flex items-center justify-center active:scale-90 transition">
+            <i data-lucide="plus" class="w-6 h-6"></i>
+        </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ЭКРАН ДЕТАЛЬНОГО ПРОСМОТРА И РЕДАКТИРОВАНИЯ ВСЕХ 6 ЯЧЕЕК (ГОРИЗОНТАЛЬНО) -->
+    <!-- ===================================================================== -->
+    <div id="propertyDrawerModal" class="fixed inset-0 z-40 hidden bg-slate-950/60 backdrop-blur-xs flex-col justify-end sm:justify-center sm:p-4">
+        <div id="propertyDrawerContent" class="sheet-enter bg-slate-100 w-full max-w-2xl mx-auto h-[92vh] sm:h-[85vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-white/40">
+            <!-- Шапка модального окна объекта -->
+            <div id="drawerHeader" class="bg-white px-4 pt-3 pb-3 border-b border-slate-200 shrink-0">
+                <!-- Индикатор свайпа для мобильных -->
+                <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2.5 sm:hidden"></div>
+
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <!-- Левая часть: Плашка-галочка + смена цвета вкладки -->
+                    <div id="drawerStatusControls" class="flex items-center gap-2"></div>
+
+                    <!-- Правая часть: Удалить и Закрыть -->
+                    <div class="flex items-center gap-1.5">
+                        <button id="drawerDeleteBtn" title="Удалить объект"
+                            class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="closePropertyDrawer()"
+                            class="flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xs font-bold text-slate-700 transition">
+                            <span>Готово</span>
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Сводный бейдж Адреса и Цены вверху окна -->
+                <div id="drawerSummaryBanner" class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200/80 flex items-center justify-between gap-2 mb-3">
+                    <!-- Заполняется динамически -->
+                </div>
+
+                <!-- ШКАЛА НАВИГАЦИИ ПО ЯЧЕЙКАМ 1 — 2 — 3 — 4 — 5 — 6 -->
+                <div class="flex items-center justify-between gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button onclick="scrollToCell(1)" id="step-btn-1" class="step-nav-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold transition">1 • Адрес</button>
+                    <button onclick="scrollToCell(2)" id="step-btn-2" class="step-nav-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold transition">2 • Цена</button>
+                    <button onclick="scrollToCell(3)" id="step-btn-3" class="step-nav-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold transition">3 • Парам.</button>
+                    <button onclick="scrollToCell(4)" id="step-btn-4" class="step-nav-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold transition">4 • Инфо</button>
+                    <button onclick="scrollToCell(5)" id="step-btn-5" class="step-nav-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold transition">5 • План</button>
+                    <button onclick="scrollToCell(6)" id="step-btn-6" class="step-nav-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold transition">6 • Фото</button>
+                </div>
+            </div>
+
+            <!-- ГОРИЗОНТАЛЬНАЯ ПОСЛЕДОВАТЕЛЬНАЯ ЛЕНТА ИЗ 6 ЯЧЕЕК -->
+            <div class="flex-1 flex flex-col justify-center overflow-hidden py-2">
+                <div id="horizontalCellsTrack" onscroll="handleTrackScroll()" class="cells-horizontal-track h-full items-stretch">
+                    <!-- 6 ячеек рендерятся горизонтально слева направо -->
+                </div>
+            </div>
+
+            <!-- Нижняя подсказка навигации -->
+            <div class="bg-white px-4 py-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
+                <button onclick="stepPrevCell()" class="flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-900 py-1 px-2 rounded-lg active:bg-slate-100">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    <span>Пред. ячейка</span>
+                </button>
+                <span id="activeCellCounter" class="font-bold text-slate-700">Ячейка 1 из 6</span>
+                <button onclick="stepNextCell()" class="flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-900 py-1 px-2 rounded-lg active:bg-slate-100">
+                    <span>След. ячейка</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+    <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+    <!-- ПОЛНОЭКРАННЫЙ ПРОСМОТР ФОТО / ПЛАНИРОВКИ -->
+    <div id="lightboxModal" class="fixed inset-0 z-50 bg-slate-950/95 hidden flex-col justify-between p-4 backdrop-blur-sm">
+        <div class="flex items-center justify-between text-white">
+            <span id="lightboxTitle" class="text-sm font-semibold truncate pr-4">Просмотр</span>
+            <button onclick="closeLightbox()" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div class="flex-1 flex items-center justify-center overflow-hidden my-2">
+            <img id="lightboxImg" src="" alt="Изображение" class="max-w-full max-h-[78vh] object-contain rounded-2xl shadow-2xl">
+        </div>
+        <div id="lightboxCaption" class="text-center text-xs text-slate-300 pb-2"></div>
+    </div>
+
+    <!-- НАСТРОЙКА НАЗВАНИЙ ЯЧЕЕК 1-4 -->
+    <div id="labelsModal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl w-full max-w-md p-5 shadow-2xl border border-slate-100">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base font-bold text-slate-900">Названия ячеек 1–4</h2>
+                <button onclick="closeLabelsModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">Ячейка 1 отвечает за адрес на значке объекта, Ячейка 2 — за цену.</p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Ячейка 1 (Адрес объекта)</label>
+                    <input type="text" id="labelInput0" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Ячейка 2 (Цена объекта)</label>
+                    <input type="text" id="labelInput1" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Ячейка 3 (Характеристики)</label>
+                    <input type="text" id="labelInput2" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Ячейка 4 (Контакты и заметки)</label>
+                    <input type="text" id="labelInput3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900">
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-5 pt-3 border-t border-slate-100">
+                <button onclick="resetDefaultLabels()" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">По умолчанию</button>
+                <div class="flex gap-2">
+                    <button onclick="closeLabelsModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Отмена</button>
+                    <button onclick="saveCustomLabels()" class="px-4 py-2 rounded-xl bg-slate-900 text-xs font-bold text-white">Сохранить</button>
+                </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button onclick="openUserModal()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                    <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                    <span>Имя: <b id="modalUserName">Менеджер</b></span>
+                </button>
+                <div class="flex gap-2">
+                    <button onclick="exportBackupJson()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Экспорт JSON</button>
+                    <label class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        Импорт
+                        <input type="file" accept="application/json,.json" class="hidden" onchange="importBackupJson(event)">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ИМЯ ПОЛЬЗОВАТЕЛЯ -->
+    <div id="userModal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl border border-slate-100">
+            <h3 class="text-base font-bold text-slate-900 mb-1">Ваше имя</h3>
+            <p class="text-xs text-slate-500 mb-4">Другие пользователи увидят, кто внёс изменения в общую базу.</p>
+            <input type="text" id="userNameInput" maxlength="40" placeholder="Например: Алия"
+                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900 mb-4">
+            <div class="flex gap-2">
+                <button onclick="closeUserModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Отмена</button>
+                <button onclick="saveUserName()" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-xs font-bold text-white">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ПОДТВЕРЖДЕНИЕ УДАЛЕНИЯ -->
+    <div id="deleteModal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl border border-slate-100">
+            <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-3">
+                <i data-lucide="trash-2" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-1">Удалить объект?</h3>
+            <p class="text-xs text-slate-500 mb-5">Значок объекта и все 6 ячеек (включая планировки и фотографии) будут удалены безвозвратно.</p>
+            <div class="flex gap-2">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Отмена</button>
+                <button id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. КОНФИГУРАЦИЯ И СОСТОЯНИЕ
+        // ==========================================
+        const STORAGE_KEY = 'estate_flow_crm_v2_data';
+        const LABELS_KEY = 'estate_flow_crm_v2_labels';
+        const USER_NAME_KEY = 'estate_flow_crm_user_name';
+        const CLIENT_ID = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+
+        let currentUserName = localStorage.getItem(USER_NAME_KEY) || 'Менеджер';
+        let serverAvailable = false;
+        let onlineCount = 1;
+        let syncDebounceTimer = null;
+        let sseSource = null;
+        let isApplyingRemote = false;
+
+        const DEFAULT_LABELS = [
+            'Адрес объекта и ЖК',
+            'Цена и условия оплаты',
+            'Площадь, этаж и комнаты',
+            'Контакты и заметки по сделке'
+        ];
+
+        const STATUS_CONFIG = {
+            active: {
+                key: 'active',
+                label: 'Активно',
+                next: 'processed',
+                badgeBg: 'bg-emerald-500 hover:bg-emerald-600',
+                badgeText: 'text-white',
+                badgeRing: 'ring-emerald-200',
+                pillBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                priceBadge: 'bg-emerald-600 text-white',
+                cardBorder: 'border-emerald-200/80 hover:border-emerald-400',
+                leftBar: 'bg-emerald-500',
+                toastBg: 'bg-emerald-700',
+                nextHint: 'Перенести в «Обработано»'
+            },
+            processed: {
+                key: 'processed',
+                label: 'Обработано',
+                next: 'archive',
+                badgeBg: 'bg-amber-400 hover:bg-amber-500',
+                badgeText: 'text-slate-950',
+                badgeRing: 'ring-amber-200',
+                pillBg: 'bg-amber-50 text-amber-800 border-amber-200',
+                priceBadge: 'bg-amber-500 text-slate-950',
+                cardBorder: 'border-amber-200/90 hover:border-amber-400',
+                leftBar: 'bg-amber-400',
+                toastBg: 'bg-amber-600',
+                nextHint: 'Перенести в «Архив»'
+            },
+            archive: {
+                key: 'archive',
+                label: 'Архив',
+                next: 'active',
+                badgeBg: 'bg-rose-500 hover:bg-rose-600',
+                badgeText: 'text-white',
+                badgeRing: 'ring-rose-200',
+                pillBg: 'bg-rose-50 text-rose-700 border-rose-200',
+                priceBadge: 'bg-rose-600 text-white',
+                cardBorder: 'border-rose-200/80 hover:border-rose-400',
+                leftBar: 'bg-rose-500',
+                toastBg: 'bg-rose-700',
+                nextHint: 'Вернуть в «Активно»'
+            }
+        };
+
+        let currentTab = 'active';
+        let cellLabels = [...DEFAULT_LABELS];
+        let properties = [];
+        let activePropertyId = null;
+        let currentSlideIndex = 1;
+        let pendingDeleteId = null;
+
+        // ==========================================
+        // 2. ДЕМО-ДАННЫЕ И ХРАНИЛИЩЕ
+        // ==========================================
+        function makeBlueprintSVG(title, subtitle, bg, stroke) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420">
+                <rect width="600" height="420" fill="${bg}"/>
+                <rect x="28" y="28" width="544" height="364" rx="18" fill="none" stroke="${stroke}" stroke-width="3" stroke-dasharray="10 6"/>
+                <line x1="210" y1="28" x2="210" y2="230" stroke="${stroke}" stroke-width="3"/>
+                <line x1="28" y1="230" x2="400" y2="230" stroke="${stroke}" stroke-width="3"/>
+                <line x1="400" y1="145" x2="572" y2="145" stroke="${stroke}" stroke-width="3"/>
+                <text x="300" y="295" font-family="sans-serif" font-size="23" font-weight="bold" fill="#0f172a" text-anchor="middle">${title}</text>
+                <text x="300" y="330" font-family="sans-serif" font-size="15" fill="#475569" text-anchor="middle">${subtitle}</text>
+            </svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        function getInitialDemoData() {
+            const now = Date.now();
+            return [
+                {
+                    id: 'obj_' + (now - 1000),
+                    status: 'active',
+                    createdAt: now - 1000,
+                    cell1: 'ЖК «Esentai City», пр. Аль-Фараби 77/8',
+                    cell2: '89 500 000 ₸',
+                    cell3: '3-комнатная • 108 м² • 7/12 этаж • Дизайнерский ремонт',
+                    cell4: 'Собственник: Тимур (+7 701 442-88-10). Ключи у консьержа, показ в любое время.',
+                    planNote: 'Распашонка, мастер-спальня с гардеробной, 2 санузла',
+                    cell5Plans: [
+                        makeBlueprintSVG('ПЛАНИРОВКА 108 м²', '3 комнаты • 2 санузла • Лоджия', '#f8fafc', '#10b981')
+                    ],
+                    cell6Photos: [
+                        makeBlueprintSVG('ГОСТИНАЯ-СТУДИЯ', 'Панорамные окна в пол', '#ecfdf5', '#059669'),
+                        makeBlueprintSVG('ФАСАД И ДВОР', 'Закрытая территория', '#f0f9ff', '#0284c7')
+                    ]
+                },
+                {
+                    id: 'obj_' + (now - 2000),
+                    status: 'active',
+                    createdAt: now - 2000,
+                    cell1: 'ул. Сатпаева 29, ЖК «Алатау Премиум»',
+                    cell2: '54 000 000 ₸',
+                    cell3: '2-комнатная • 68.5 м² • 9/16 этаж • Предчистовая',
+                    cell4: 'Покупатель: Алия (+7 777 310-55-90). Одобрена ипотека в Отбасы банке.',
+                    planNote: 'Кухня 15 м², изолированные комнаты',
+                    cell5Plans: [
+                        makeBlueprintSVG('СХЕМА КВАРТИРЫ 68.5 м²', 'Высота потолков 3.0 м', '#f8fafc', '#6366f1')
+                    ],
+                    cell6Photos: [
+                        makeBlueprintSVG('ВИД НА ГОРЫ', 'Южная сторона, солнечная', '#fefce8', '#ca8a04')
+                    ]
+                },
+                {
+                    id: 'obj_' + (now - 3000),
+                    status: 'processed',
+                    createdAt: now - 3000,
+                    cell1: 'мкр. Самал-2, д. 58 (Коммерция 1 этаж)',
+                    cell2: '120 000 000 ₸',
+                    cell3: 'Офис / Бутик • 145 м² • Отдельная входная группа',
+                    cell4: 'Внесен задаток 3 000 000 ₸. Сделка у нотариуса назначена на пятницу.',
+                    planNote: 'Open-space + 2 кабинета',
+                    cell5Plans: [],
+                    cell6Photos: [
+                        makeBlueprintSVG('ВХОДНАЯ ГРУППА', 'Первая линия, парковка', '#fffbeb', '#d97706')
+                    ]
+                }
+            ];
+        }
+
+        function setSyncStatus(mode, customText) {
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('syncText');
+            if (!dot || !text) return;
+            dot.className = 'w-1.5 h-1.5 rounded-full ';
+            if (mode === 'online') {
+                dot.className += 'bg-emerald-500';
+                text.textContent = customText || `Общая база • ${onlineCount} онлайн`;
+            } else if (mode === 'saving') {
+                dot.className += 'bg-amber-400 animate-pulse';
+                text.textContent = customText || 'Синхронизация…';
+            } else {
+                dot.className += 'bg-rose-400';
+                text.textContent = customText || 'Локально (без сервера)';
+            }
+        }
+
+        function updateUserUI() {
+            const el1 = document.getElementById('currentUserName');
+            const el2 = document.getElementById('modalUserName');
+            if (el1) el1.textContent = currentUserName;
+            if (el2) el2.textContent = currentUserName;
+        }
+
+        async function loadState() {
+            // Сначала читаем локальный кэш как запасной вариант
+            let localProps = null;
+            try {
+                const savedLabels = localStorage.getItem(LABELS_KEY);
+                if (savedLabels) {
+                    const parsed = JSON.parse(savedLabels);
+                    if (Array.isArray(parsed) && parsed.length === 4) cellLabels = parsed;
+                }
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) localProps = JSON.parse(saved);
+            } catch (e) {}
+
+            try {
+                const res = await fetch('/api/state', { cache: 'no-store' });
+                if (!res.ok) throw new Error('API unavailable');
+                const data = await res.json();
+                serverAvailable = true;
+                onlineCount = Number(data.onlineCount || 1);
+                if (Array.isArray(data.cellLabels) && data.cellLabels.length === 4) {
+                    cellLabels = data.cellLabels;
+                    localStorage.setItem(LABELS_KEY, JSON.stringify(cellLabels));
+                }
+
+                if (Array.isArray(data.properties)) {
+                    properties = data.properties;
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(properties)); } catch (e) {}
+                } else {
+                    // Сервер пустой: переносим локальные записи или создаём демо-данные
+                    properties = Array.isArray(localProps) && localProps.length ? localProps : getInitialDemoData();
+                    await pushStateToServer();
+                }
+                setSyncStatus('online');
+                connectLiveSync();
+                return;
+            } catch (e) {
+                serverAvailable = false;
+                setSyncStatus('offline');
+            }
+
+            if (Array.isArray(localProps)) {
+                properties = localProps;
+            } else {
+                properties = getInitialDemoData();
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(properties)); } catch (e) {}
+            }
+        }
+
+        async function pushStateToServer() {
+            if (!serverAvailable || isApplyingRemote) return;
+            setSyncStatus('saving');
+            try {
+                const res = await fetch('/api/state', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        properties,
+                        cellLabels,
+                        updatedBy: currentUserName,
+                        clientId: CLIENT_ID
+                    })
+                });
+                if (!res.ok) throw new Error('Save failed');
+                const data = await res.json();
+                onlineCount = Number(data.onlineCount || onlineCount);
+                setSyncStatus('online');
+            } catch (e) {
+                setSyncStatus('offline', 'Ошибка синхронизации');
+            }
+        }
+
+        function saveState(immediate = false) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(properties));
+            } catch (e) {
+                // Локальный кэш может переполниться при большом числе фото, но сервер хранит до 50 МБ
+                if (!serverAvailable) {
+                    showToast('Память заполнена! Запустите сервер или удалите старые фото.', 'bg-rose-600');
+                }
+            }
+            if (!serverAvailable || isApplyingRemote) return;
+            clearTimeout(syncDebounceTimer);
+            if (immediate) {
+                pushStateToServer();
+            } else {
+                setSyncStatus('saving');
+                syncDebounceTimer = setTimeout(() => pushStateToServer(), 350);
+            }
+        }
+
+        async function applyRemoteState(showNoticeFrom) {
+            try {
+                const res = await fetch('/api/state', { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                onlineCount = Number(data.onlineCount || onlineCount);
+                isApplyingRemote = true;
+                if (Array.isArray(data.cellLabels) && data.cellLabels.length === 4) {
+                    cellLabels = data.cellLabels;
+                    localStorage.setItem(LABELS_KEY, JSON.stringify(cellLabels));
+                }
+                if (Array.isArray(data.properties)) {
+                    properties = data.properties;
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(properties)); } catch (e) {}
+                }
+                updateTabUI();
+                renderPropertyBadges();
+
+                // Если открыта карточка объекта и пользователь не печатает прямо сейчас — обновляем её
+                const activeEl = document.activeElement;
+                const isTypingInCell = activeEl && activeEl.tagName === 'TEXTAREA';
+                if (activePropertyId && !isTypingInCell) {
+                    const prop = properties.find(p => p.id === activePropertyId);
+                    if (prop) {
+                        renderHorizontalCells(prop);
+                    } else {
+                        closePropertySheet();
+                    }
+                }
+                setSyncStatus('online');
+                if (showNoticeFrom) {
+                    showToast(`База обновлена (${showNoticeFrom})`, 'bg-slate-900');
+                }
+            } catch (e) {
+                // ignore
+            } finally {
+                isApplyingRemote = false;
+            }
+        }
+
+        function connectLiveSync() {
+            if (sseSource) sseSource.close();
+            try {
+                sseSource = new EventSource(`/api/events?clientId=${encodeURIComponent(CLIENT_ID)}`);
+                sseSource.addEventListener('connected', (e) => {
+                    const d = JSON.parse(e.data || '{}');
+                    onlineCount = Number(d.onlineCount || 1);
+                    setSyncStatus('online');
+                });
+                sseSource.addEventListener('presence', (e) => {
+                    const d = JSON.parse(e.data || '{}');
+                    onlineCount = Number(d.onlineCount || 1);
+                    setSyncStatus('online');
+                });
+                sseSource.addEventListener('state_updated', (e) => {
+                    const d = JSON.parse(e.data || '{}');
+                    applyRemoteState(d.updatedBy || 'коллега');
+                });
+                sseSource.onerror = () => {
+                    setSyncStatus('offline', 'Переподключение…');
+                };
+            } catch (e) {}
+        }
+
+        async function manualRefresh() {
+            if (!serverAvailable) {
+                await loadState();
+                updateTabUI();
+                renderPropertyBadges();
+                return;
+            }
+            await applyRemoteState('вручную');
+        }
+
+        // ==========================================
+        // 3. СЖАТИЕ ИЗОБРАЖЕНИЙ ДЛЯ СМАРТФОНА
+        // ==========================================
+        function compressImage(file, maxWidth = 1000, quality = 0.72) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxWidth) {
+                            h = Math.round((h * maxWidth) / w);
+                            w = maxWidth;
+                        }
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // ==========================================
+        // 4. ВКЛАДКИ И СМЕНА СТАТУСА (ЦВЕТ ПЛАШКИ)
+        // ==========================================
+        function switchTab(tabKey) {
+            currentTab = tabKey;
+            updateTabUI();
+            renderPropertyBadges();
+        }
+
+        function updateTabUI() {
+            ['active', 'processed', 'archive'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === currentTab) {
+                    btn.classList.add('bg-white', 'text-slate-900', 'shadow-xs');
+                    btn.classList.remove('text-slate-500', 'hover:text-slate-800');
+                } else {
+                    btn.classList.remove('bg-white', 'text-slate-900', 'shadow-xs');
+                    btn.classList.add('text-slate-500', 'hover:text-slate-800');
+                }
+            });
+
+            document.getElementById('count-active').textContent = properties.filter(p => p.status === 'active').length;
+            document.getElementById('count-processed').textContent = properties.filter(p => p.status === 'processed').length;
+            document.getElementById('count-archive').textContent = properties.filter(p => p.status === 'archive').length;
+        }
+
+        function changePropertyStatus(event, id, targetStatus) {
+            if (event) event.stopPropagation();
+            const prop = properties.find(p => p.id === id);
+            if (!prop) return;
+
+            const newStatus = targetStatus || STATUS_CONFIG[prop.status].next;
+            if (prop.status === newStatus) return;
+
+            const stInfo = STATUS_CONFIG[newStatus];
+            const badgeEl = document.getElementById(`badge-card-${id}`);
+
+            // Если открыто окно просмотра 6 ячеек — обновляем шапку внутри него
+            if (activePropertyId === id) {
+                prop.status = newStatus;
+                saveState();
+                updateTabUI();
+                renderDrawerHeader(prop);
+                renderPropertyBadges();
+                showToast(`Перенесено во вкладку «${stInfo.label}»`, stInfo.toastBg);
+                return;
+            }
+
+            if (badgeEl && newStatus !== currentTab) {
+                badgeEl.classList.add('card-exit');
+                setTimeout(() => {
+                    prop.status = newStatus;
+                    saveState();
+                    updateTabUI();
+                    renderPropertyBadges();
+                    showToast(`Перенесено во вкладку «${stInfo.label}»`, stInfo.toastBg);
+                }, 230);
+            } else {
+                prop.status = newStatus;
+                saveState();
+                updateTabUI();
+                renderPropertyBadges();
+                showToast(`Статус: «${stInfo.label}»`, stInfo.toastBg);
+            }
+        }
+
+        // ==========================================
+        // 5. РЕНДЕР ЗНАЧКОВ ОБЪЕКТОВ (АДРЕС + ЦЕНА)
+        // ==========================================
+        function escapeHTML(str) {
+            return (str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function getFilledCellsCount(prop) {
+            let count = 0;
+            if ((prop.cell1 || '').trim()) count++;
+            if ((prop.cell2 || '').trim()) count++;
+            if ((prop.cell3 || '').trim()) count++;
+            if ((prop.cell4 || '').trim()) count++;
+            if (prop.cell5Plans && prop.cell5Plans.length > 0) count++;
+            if (prop.cell6Photos && prop.cell6Photos.length > 0) count++;
+            return count;
+        }
+
+        function renderPropertyBadges() {
+            const container = document.getElementById('badgesListContainer');
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const sortBy = document.getElementById('sortSelect').value;
+
+            document.getElementById('clearSearchBtn').classList.toggle('hidden', query.length === 0);
+
+            let list = properties.filter(p => {
+                if (p.status !== currentTab) return false;
+                if (!query) return true;
+                const text = `${p.cell1} ${p.cell2} ${p.cell3} ${p.cell4}`.toLowerCase();
+                return text.includes(query);
+            });
+
+            list.sort((a, b) => {
+                if (sortBy === 'newest') return b.createdAt - a.createdAt;
+                if (sortBy === 'oldest') return a.createdAt - b.createdAt;
+                if (sortBy === 'address') return (a.cell1 || '').localeCompare(b.cell1 || '', 'ru');
+                if (sortBy === 'price') return (a.cell2 || '').localeCompare(b.cell2 || '', 'ru', { numeric: true });
+                return 0;
+            });
+
+            if (list.length === 0) {
+                const tabTitle = STATUS_CONFIG[currentTab].label;
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center my-4">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="map-pin-off" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-800 mb-1">Во вкладке «${tabTitle}» нет объектов</h3>
+                        <p class="text-xs text-slate-500 mb-4">
+                            ${query ? 'Попробуйте изменить поисковый запрос.' : 'Добавьте новый объект или перенесите карточку сюда с помощью плашки-галочки.'}
+                        </p>
+                        ${!query ? `
+                            <button onclick="addNewProperty()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Добавить объект</span>
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = list.map((prop) => {
+                const st = STATUS_CONFIG[prop.status];
+                const addressText = (prop.cell1 || '').trim() || 'Адрес не указан (нажмите для ввода)';
+                const priceText = (prop.cell2 || '').trim() || 'Цена не указана';
+                const filledCount = getFilledCellsCount(prop);
+                const photosTotal = (prop.cell5Plans?.length || 0) + (prop.cell6Photos?.length || 0);
+
+                return `
+                <div id="badge-card-${prop.id}" onclick="openPropertyDrawer('${prop.id}')"
+                    class="card-enter group relative bg-white rounded-2xl border ${st.cardBorder} shadow-xs hover:shadow-md transition-all cursor-pointer overflow-hidden active:scale-[0.99]">
+                    
+                    <!-- Левая цветовая полоска статуса -->
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5 ${st.leftBar}"></div>
+
+                    <div class="pl-4 pr-3 py-3 flex items-center justify-between gap-3">
+                        <!-- Левая и центральная часть: Значок Адреса и Цены -->
+                        <div class="min-w-0 flex-1">
+                            <!-- Верхняя строка: Плашка-галочка + быстрые точки цвета + заполненность ячеек -->
+                            <div class="flex items-center gap-2 mb-2" onclick="event.stopPropagation()">
+                                <button onclick="changePropertyStatus(event, '${prop.id}')" title="${st.nextHint}"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${st.badgeBg} ${st.badgeText} text-[11px] font-bold shadow-2xs active:scale-90 transition">
+                                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                    <span>${st.label}</span>
+                                </button>
+
+                                <!-- Быстрая смена цвета плашки -->
+                                <div class="flex items-center gap-1 bg-slate-100 px-1.5 py-1 rounded-lg">
+                                    <button onclick="changePropertyStatus(event, '${prop.id}', 'active')" aria-label="Зелёный"
+                                        class="w-4 h-4 rounded-full bg-emerald-500 transition ${prop.status === 'active' ? 'ring-2 ring-offset-1 ring-emerald-500 scale-110' : 'opacity-40 hover:opacity-100'}"></button>
+                                    <button onclick="changePropertyStatus(event, '${prop.id}', 'processed')" aria-label="Жёлтый"
+                                        class="w-4 h-4 rounded-full bg-amber-400 transition ${prop.status === 'processed' ? 'ring-2 ring-offset-1 ring-amber-400 scale-110' : 'opacity-40 hover:opacity-100'}"></button>
+                                    <button onclick="changePropertyStatus(event, '${prop.id}', 'archive')" aria-label="Красный"
+                                        class="w-4 h-4 rounded-full bg-rose-500 transition ${prop.status === 'archive' ? 'ring-2 ring-offset-1 ring-rose-500 scale-110' : 'opacity-40 hover:opacity-100'}"></button>
+                                </div>
+
+                                <span class="ml-auto text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                                    Ячейки: ${filledCount}/6
+                                </span>
+                            </div>
+
+                            <!-- ГЛАВНЫЙ ЗНАЧОК АДРЕСА И ЦЕНЫ -->
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                                <div class="flex items-start gap-1.5 min-w-0">
+                                    <i data-lucide="map-pin" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5"></i>
+                                    <span class="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                                        ${escapeHTML(addressText)}
+                                    </span>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center mt-0.5 sm:mt-0">
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl ${st.priceBadge} text-xs font-extrabold shadow-2xs">
+                                        <i data-lucide="tag" class="w-3 h-3 opacity-85"></i>
+                                        <span>${escapeHTML(priceText)}</span>
+                                    </span>
+                                    ${photosTotal > 0 ? `
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-bold">
+                                            <i data-lucide="image" class="w-3 h-3"></i>
+                                            <span>${photosTotal}</span>
+                                        </span>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Стрелка открытия всех 6 ячеек -->
+                        <div class="w-8 h-8 rounded-xl bg-slate-50 group-hover:bg-slate-900 group-hover:text-white text-slate-400 flex items-center justify-center shrink-0 transition">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 6. ГОРИЗОНТАЛЬНАЯ ЛЕНТА ЯЧЕЕК 1 -> 6
+        // ==========================================
+        function openPropertyDrawer(id, initialCell = 1) {
+            const prop = properties.find(p => p.id === id);
+            if (!prop) return;
+
+            activePropertyId = id;
+            currentSlideIndex = initialCell;
+
+            renderDrawerHeader(prop);
+            renderHorizontalCells(prop);
+
+            const modal = document.getElementById('propertyDrawerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            setTimeout(() => {
+                scrollToCell(initialCell, false);
+            }, 40);
+        }
+
+        function closePropertyDrawer() {
+            activePropertyId = null;
+            const modal = document.getElementById('propertyDrawerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            updateTabUI();
+            renderPropertyBadges();
+        }
+
+        function renderDrawerHeader(prop) {
+            const st = STATUS_CONFIG[prop.status];
+
+            // Кнопки статуса и смены цвета
+            document.getElementById('drawerStatusControls').innerHTML = `
+                <button onclick="changePropertyStatus(event, '${prop.id}')" title="${st.nextHint}"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ${st.badgeBg} ${st.badgeText} ring-2 ${st.badgeRing} text-xs font-bold shadow-2xs active:scale-95 transition">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>${st.label}</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 opacity-80"></i>
+                </button>
+                <div class="flex items-center gap-1.5 bg-slate-100 px-2 py-1.5 rounded-xl">
+                    <button onclick="changePropertyStatus(event, '${prop.id}', 'active')" class="w-5 h-5 rounded-full bg-emerald-500 ${prop.status === 'active' ? 'ring-2 ring-offset-1 ring-emerald-500 scale-110' : 'opacity-40'}"></button>
+                    <button onclick="changePropertyStatus(event, '${prop.id}', 'processed')" class="w-5 h-5 rounded-full bg-amber-400 ${prop.status === 'processed' ? 'ring-2 ring-offset-1 ring-amber-400 scale-110' : 'opacity-40'}"></button>
+                    <button onclick="changePropertyStatus(event, '${prop.id}', 'archive')" class="w-5 h-5 rounded-full bg-rose-500 ${prop.status === 'archive' ? 'ring-2 ring-offset-1 ring-rose-500 scale-110' : 'opacity-40'}"></button>
+                </div>
+            `;
+
+            // Кнопка удаления
+            document.getElementById('drawerDeleteBtn').onclick = () => requestDeleteProperty(prop.id);
+
+            // Сводный бейдж адреса и цены
+            updateDrawerSummaryBanner(prop);
+            lucide.createIcons();
+        }
+
+        function updateDrawerSummaryBanner(prop) {
+            const addr = (prop.cell1 || '').trim() || 'Адрес не заполнен (Ячейка 1)';
+            const price = (prop.cell2 || '').trim() || 'Цена не указана (Ячейка 2)';
+            document.getElementById('drawerSummaryBanner').innerHTML = `
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                    <span class="text-xs font-bold text-slate-800 truncate">${escapeHTML(addr)}</span>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold shrink-0">
+                    ${escapeHTML(price)}
+                </span>
+            `;
+        }
+
+        function renderHorizontalCells(prop) {
+            const track = document.getElementById('horizontalCellsTrack');
+            const icons = ['map-pin', 'banknote', 'maximize-2', 'user-check'];
+            const placeholders = [
+                'Введите точный адрес, ЖК, район...',
+                'Укажите цену и условия сделки...',
+                'Площадь, этаж, количество комнат...',
+                'Контакты клиента, заметки, статус...'
+            ];
+
+            // Ячейки 1–4 (Текстовый режим с сохранением)
+            const textCellsHTML = [1, 2, 3, 4].map(num => {
+                const key = `cell${num}`;
+                return `
+                <section id="cell-slide-${num}" data-step="${num}"
+                    class="cell-slide bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 flex flex-col justify-between">
+                    <div class="flex flex-col h-full">
+                        <!-- Шапка ячейки -->
+                        <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-7 h-7 rounded-xl bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                                    ${num}
+                                </span>
+                                <div class="min-w-0">
+                                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Текстовая ячейка</span>
+                                    <h3 class="text-xs font-bold text-slate-900 truncate">${escapeHTML(cellLabels[num - 1])}</h3>
+                                </div>
+                            </div>
+                            <i data-lucide="${icons[num - 1]}" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                        </div>
+
+                        <!-- Текстовое поле -->
+                        <textarea id="textarea-${prop.id}-${key}"
+                            oninput="saveCellText('${prop.id}', '${key}', this.value, false)"
+                            placeholder="${placeholders[num - 1]}"
+                            class="flex-1 w-full bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3.5 text-sm text-slate-900 placeholder:text-slate-400 resize-none focus:outline-none focus:bg-white focus:border-slate-900 transition leading-relaxed">${escapeHTML(prop[key])}</textarea>
+
+                        <!-- Кнопка сохранения и индикатор -->
+                        <div class="flex items-center justify-between gap-2 mt-3 pt-2">
+                            <span id="saved-badge-${key}" class="opacity-0 transition-opacity duration-200 inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                                <span>Сохранено</span>
+                            </span>
+                            <button onclick="saveCellText('${prop.id}', '${key}', document.getElementById('textarea-${prop.id}-${key}').value, true)"
+                                class="ml-auto inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold shadow-xs transition">
+                                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                                <span>Сохранить ячейку ${num}</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+                `;
+            }).join('');
+
+            // Ячейка 5 (Планировка и фото строения)
+            const cell5HTML = `
+                <section id="cell-slide-5" data-step="5"
+                    class="cell-slide bg-white rounded-3xl border border-indigo-200/90 shadow-sm p-4 flex flex-col justify-between">
+                    <div class="flex flex-col h-full overflow-hidden">
+                        <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-indigo-100 shrink-0">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-7 h-7 rounded-xl bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">5</span>
+                                <div class="min-w-0">
+                                    <span class="block text-[10px] font-bold uppercase tracking-wider text-indigo-500">Схемы и чертежи</span>
+                                    <h3 class="text-xs font-bold text-slate-900 truncate">Планировка и фото строения</h3>
+                                </div>
+                            </div>
+                            <label class="cursor-pointer inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold shadow-xs transition shrink-0">
+                                <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                                <span>Добавить</span>
+                                <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload('${prop.id}', 'cell5Plans', this)">
+                            </label>
+                        </div>
+
+                        <input type="text" value="${escapeHTML(prop.planNote)}"
+                            oninput="saveCellText('${prop.id}', 'planNote', this.value, false)"
+                            placeholder="Примечание к планировке или этажности..."
+                            class="w-full mb-3 px-3 py-2 bg-indigo-50/50 border border-indigo-100 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 shrink-0">
+
+                        <div class="flex-1 overflow-y-auto pr-1">
+                            ${prop.cell5Plans.length > 0 ? `
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    ${prop.cell5Plans.map((src, i) => `
+                                        <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-indigo-200 bg-slate-50 shadow-2xs">
+                                            <img src="${src}" alt="Планировка ${i + 1}"
+                                                onclick="openLightbox('${src}', 'Ячейка 5 • Планировка #${i + 1}', '${escapeHTML(prop.planNote || prop.cell1)}')"
+                                                class="w-full h-full object-cover cursor-zoom-in">
+                                            <button onclick="removeImage('${prop.id}', 'cell5Plans', ${i})"
+                                                class="absolute top-1.5 right-1.5 w-7 h-7 rounded-xl bg-slate-900/75 text-white flex items-center justify-center hover:bg-rose-600 transition">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : `
+                                <label class="h-full min-h-[160px] rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 flex flex-col items-center justify-center p-4 text-center cursor-pointer hover:bg-indigo-50/60 transition">
+                                    <i data-lucide="compass" class="w-8 h-8 text-indigo-400 mb-2"></i>
+                                    <span class="text-xs font-bold text-indigo-900">Загрузить планировку или схему</span>
+                                    <span class="text-[11px] text-indigo-500 mt-1">Нажмите, чтобы выбрать фото строения</span>
+                                    <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload('${prop.id}', 'cell5Plans', this)">
+                                </label>
+                            `}
+                        </div>
+                    </div>
+                </section>
+            `;
+
+            // Ячейка 6 (Фотографии объекта)
+            const cell6HTML = `
+                <section id="cell-slide-6" data-step="6"
+                    class="cell-slide bg-white rounded-3xl border border-sky-200/90 shadow-sm p-4 flex flex-col justify-between">
+                    <div class="flex flex-col h-full overflow-hidden">
+                        <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-sky-100 shrink-0">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-7 h-7 rounded-xl bg-sky-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">6</span>
+                                <div class="min-w-0">
+                                    <span class="block text-[10px] font-bold uppercase tracking-wider text-sky-600">Медиагалерея</span>
+                                    <h3 class="text-xs font-bold text-slate-900 truncate">Фотографии объекта (${prop.cell6Photos.length})</h3>
+                                </div>
+                            </div>
+                            <label class="cursor-pointer inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs font-bold shadow-xs transition shrink-0">
+                                <i data-lucide="camera" class="w-4 h-4"></i>
+                                <span>+ Фото</span>
+                                <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload('${prop.id}', 'cell6Photos', this)">
+                            </label>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto pr-1">
+                            ${prop.cell6Photos.length > 0 ? `
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    ${prop.cell6Photos.map((src, i) => `
+                                        <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-sky-200 bg-slate-50 shadow-2xs">
+                                            <img src="${src}" alt="Фото ${i + 1}"
+                                                onclick="openLightbox('${src}', 'Ячейка 6 • Фото объекта #${i + 1}', '${escapeHTML(prop.cell1)}')"
+                                                class="w-full h-full object-cover cursor-zoom-in">
+                                            <button onclick="removeImage('${prop.id}', 'cell6Photos', ${i})"
+                                                class="absolute top-1.5 right-1.5 w-7 h-7 rounded-xl bg-slate-900/75 text-white flex items-center justify-center hover:bg-rose-600 transition">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : `
+                                <label class="h-full min-h-[180px] rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/30 flex flex-col items-center justify-center p-4 text-center cursor-pointer hover:bg-sky-50/60 transition">
+                                    <i data-lucide="images" class="w-8 h-8 text-sky-400 mb-2"></i>
+                                    <span class="text-xs font-bold text-sky-900">Добавить фотографии объекта</span>
+                                    <span class="text-[11px] text-sky-500 mt-1">Интерьер, фасад, двор, вид из окна</span>
+                                    <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload('${prop.id}', 'cell6Photos', this)">
+                                </label>
+                            `}
+                        </div>
+                    </div>
+                </section>
+            `;
+
+            track.innerHTML = textCellsHTML + cell5HTML + cell6HTML;
+            updateStepNavHighlight(currentSlideIndex);
+            lucide.createIcons();
+        }
+
+        function scrollToCell(stepNum, smooth = true) {
+            currentSlideIndex = Math.max(1, Math.min(6, stepNum));
+            const slide = document.getElementById(`cell-slide-${currentSlideIndex}`);
+            if (slide) {
+                slide.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'nearest', inline: 'center' });
+            }
+            updateStepNavHighlight(currentSlideIndex);
+        }
+
+        function stepPrevCell() {
+            if (currentSlideIndex > 1) scrollToCell(currentSlideIndex - 1);
+        }
+
+        function stepNextCell() {
+            if (currentSlideIndex < 6) scrollToCell(currentSlideIndex + 1);
+        }
+
+        function handleTrackScroll() {
+            const track = document.getElementById('horizontalCellsTrack');
+            if (!track) return;
+            const trackCenter = track.getBoundingClientRect().left + track.offsetWidth / 2;
+
+            let closestStep = 1;
+            let minDist = Infinity;
+
+            for (let i = 1; i <= 6; i++) {
+                const el = document.getElementById(`cell-slide-${i}`);
+                if (!el) continue;
+                const rect = el.getBoundingClientRect();
+                const elCenter = rect.left + rect.width / 2;
+                const dist = Math.abs(trackCenter - elCenter);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closestStep = i;
+                }
+            }
+
+            if (closestStep !== currentSlideIndex) {
+                currentSlideIndex = closestStep;
+                updateStepNavHighlight(closestStep);
+            }
+        }
+
+        function updateStepNavHighlight(activeStep) {
+            for (let i = 1; i <= 6; i++) {
+                const btn = document.getElementById(`step-btn-${i}`);
+                if (!btn) continue;
+                if (i === activeStep) {
+                    btn.classList.add('bg-slate-900', 'text-white', 'shadow-2xs');
+                    btn.classList.remove('text-slate-500', 'hover:text-slate-900');
+                } else {
+                    btn.classList.remove('bg-slate-900', 'text-white', 'shadow-2xs');
+                    btn.classList.add('text-slate-500', 'hover:text-slate-900');
+                }
+            }
+            document.getElementById('activeCellCounter').textContent = `Ячейка ${activeStep} из 6`;
+        }
+
+        // ==========================================
+        // 7. CRUD ОПЕРАЦИИ И МОДАЛЬНЫЕ ОКНА
+        // ==========================================
+        function addNewProperty() {
+            const newProp = {
+                id: 'obj_' + Date.now(),
+                status: currentTab,
+                createdAt: Date.now(),
+                cell1: '',
+                cell2: '',
+                cell3: '',
+                cell4: '',
+                planNote: '',
+                cell5Plans: [],
+                cell6Photos: []
+            };
+            properties.unshift(newProp);
+            saveState();
+            updateTabUI();
+            renderPropertyBadges();
+            openPropertyDrawer(newProp.id, 1);
+            showToast('Новый объект создан — заполните ячейки 1–6', 'bg-slate-900');
+        }
+
+        function saveCellText(id, key, value, showNotification) {
+            const prop = properties.find(p => p.id === id);
+            if (!prop) return;
+
+            prop[key] = value;
+            saveState();
+
+            if (key === 'cell1' || key === 'cell2') {
+                updateDrawerSummaryBanner(prop);
+                lucide.createIcons();
+            }
+
+            const savedBadge = document.getElementById(`saved-badge-${key}`);
+            if (savedBadge) {
+                savedBadge.classList.remove('opacity-0');
+                savedBadge.classList.add('opacity-100');
+                clearTimeout(savedBadge._t);
+                savedBadge._t = setTimeout(() => {
+                    savedBadge.classList.remove('opacity-100');
+                    savedBadge.classList.add('opacity-0');
+                }, 1600);
+            }
+
+            if (showNotification) {
+                showToast('Данные ячейки сохранены', 'bg-emerald-700');
+            }
+        }
+
+        async function handleImageUpload(id, arrayKey, inputEl) {
+            const files = Array.from(inputEl.files || []);
+            if (!files.length) return;
+            const prop = properties.find(p => p.id === id);
+            if (!prop) return;
+
+            showToast('Загрузка и сжатие фото...', 'bg-slate-800');
+            try {
+                for (const file of files) {
+                    const dataUrl = await compressImage(file);
+                    prop[arrayKey].push(dataUrl);
+                }
+                saveState();
+                renderHorizontalCells(prop);
+                setTimeout(() => scrollToCell(arrayKey === 'cell5Plans' ? 5 : 6, false), 30);
+                showToast(arrayKey === 'cell5Plans' ? 'Планировка добавлена в ячейку 5' : 'Фотографии добавлены в ячейку 6', 'bg-emerald-700');
+            } catch (e) {
+                showToast('Ошибка загрузки файла', 'bg-rose-600');
+            } finally {
+                inputEl.value = '';
+            }
+        }
+
+        function removeImage(id, arrayKey, index) {
+            const prop = properties.find(p => p.id === id);
+            if (!prop) return;
+            prop[arrayKey].splice(index, 1);
+            saveState();
+            renderHorizontalCells(prop);
+            setTimeout(() => scrollToCell(arrayKey === 'cell5Plans' ? 5 : 6, false), 30);
+            showToast('Изображение удалено', 'bg-slate-800');
+        }
+
+        function requestDeleteProperty(id) {
+            pendingDeleteId = id;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+            if (!pendingDeleteId) return;
+            const deletingCurrent = activePropertyId === pendingDeleteId;
+            properties = properties.filter(p => p.id !== pendingDeleteId);
+            saveState();
+            closeDeleteModal();
+            if (deletingCurrent) closePropertyDrawer();
+            updateTabUI();
+            renderPropertyBadges();
+            showToast('Объект удален', 'bg-rose-700');
+        });
+
+        function showToast(msg, bgClass = 'bg-slate-900') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `${bgClass} text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i data-lucide="info" class="w-4 h-4 shrink-0"></i><span>${escapeHTML(msg)}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2300);
+        }
+
+        function openLightbox(src, title, caption) {
+            document.getElementById('lightboxImg').src = src;
+            document.getElementById('lightboxTitle').textContent = title || 'Просмотр';
+            document.getElementById('lightboxCaption').textContent = caption || '';
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openLabelsModal() {
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`labelInput${i}`).value = cellLabels[i];
+            }
+            const modal = document.getElementById('labelsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLabelsModal() {
+            const modal = document.getElementById('labelsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveCustomLabels() {
+            for (let i = 0; i < 4; i++) {
+                const v = document.getElementById(`labelInput${i}`).value.trim();
+                if (v) cellLabels[i] = v;
+            }
+            localStorage.setItem(LABELS_KEY, JSON.stringify(cellLabels));
+            saveState(true);
+            closeLabelsModal();
+            if (activePropertyId) {
+                const prop = properties.find(p => p.id === activePropertyId);
+                if (prop) renderHorizontalCells(prop);
+            }
+            showToast('Заголовки ячеек обновлены для всех', 'bg-slate-900');
+        }
+
+        function resetDefaultLabels() {
+            cellLabels = [...DEFAULT_LABELS];
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`labelInput${i}`).value = cellLabels[i];
+            }
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            renderPropertyBadges();
+        }
+
+        function openUserModal() {
+            const modal = document.getElementById('userModal');
+            document.getElementById('userNameInput').value = currentUserName;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('userNameInput').focus();
+        }
+
+        function closeUserModal() {
+            const modal = document.getElementById('userModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveUserName() {
+            const val = document.getElementById('userNameInput').value.trim();
+            if (val) {
+                currentUserName = val.slice(0, 40);
+                localStorage.setItem(USER_NAME_KEY, currentUserName);
+                updateUserUI();
+                showToast(`Вы подписаны как: ${currentUserName}`, 'bg-slate-900');
+            }
+            closeUserModal();
+        }
+
+        function exportBackupJson() {
+            const payload = JSON.stringify({
+                exportedAt: new Date().toISOString(),
+                cellLabels,
+                properties
+            }, null, 2);
+            const blob = new Blob([payload], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `estateflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Резервная копия скачана', 'bg-slate-900');
+        }
+
+        function importBackupJson(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.properties)) {
+                        properties = parsed.properties;
+                        if (Array.isArray(parsed.cellLabels) && parsed.cellLabels.length === 4) {
+                            cellLabels = parsed.cellLabels;
+                            localStorage.setItem(LABELS_KEY, JSON.stringify(cellLabels));
+                        }
+                        saveState(true);
+                        updateTabUI();
+                        renderPropertyBadges();
+                        closeLabelsModal();
+                        showToast('База импортирована и синхронизирована', 'bg-emerald-700');
+                    } else {
+                        showToast('Неверный формат файла', 'bg-rose-600');
+                    }
+                } catch {
+                    showToast('Ошибка чтения JSON', 'bg-rose-600');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            updateUserUI();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+            await loadState();
+            updateTabUI();
+            renderPropertyBadges();
+        });
+    </script>
+</body>
+</html>
